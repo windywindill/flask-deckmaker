@@ -1,0 +1,29 @@
+{% extends 'layout.html' %}
+{% block body %}
+<h3>詳細画面</h3>
+<p>
+    <a href="{{ url_for('edit', id = card.id )}}">編集する</a>
+</p>
+<table class="card-detail-table">
+    <tr>
+        <td rowspan="7"><img src="{{ url_for('static', filename='uploads/' ~ (card.image if card.image else 'OIP.webp')) }}" alt="カード画像" width="380"></td>
+        <td class="detail-text">{{ card.name }}</td>
+    </tr>
+    <tr><td class="detail-text">【{{ card.category.name }}】</td></tr>
+    <tr><td class="detail-text">{{ card.cost }}</td></tr>
+    <tr><td class="detail-text">{{ card.civilization }}</td></tr>
+    <tr><td class="detail-text">{{ card.race_name }}</td></tr>
+    <tr><td class="detail-text">{{ card.power }}</td></tr>
+    <tr>
+        <td class="detail-text">
+            {% for line in card.card_effect.split('\n') %}
+                {{ line | e }}<br>
+            {% endfor %}
+        </td>
+    </tr>
+</table>
+<hr>
+<form action ="{{ url_for('delete', id = card.id )}}" method="POST">
+    <button onclick="return confirm('本当に削除しますか？')">削除</button>
+</form>
+{% endblock %}

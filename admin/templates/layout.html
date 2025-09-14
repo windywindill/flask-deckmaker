@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>デッキ作成</title>
+    <link rel = "stylesheet" href="{{ url_for('static', filename='style.css' )}}">
+    <style>
+        header {
+            background-color: #000;
+            color: #fff;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+            header a {
+        color: #fff;          /* リンク文字色を白に */
+        text-decoration: none; /* 下線を消す */
+        }
+        header a:hover {
+            color: #ccc;          /* ホバー時の色（任意） */
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+<!-- ヘッダー -->
+<header>
+    <a href="{{url_for('index') }}">デッキ作成</a>
+</header>
+
+<!-- フラッシュメッセージ -->
+    {% for category, message in get_flashed_messages(with_categories=True) %}
+        <div class = "{{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% block body %}{% endblock %}
+</body>
+</html>

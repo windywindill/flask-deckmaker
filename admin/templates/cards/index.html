@@ -1,0 +1,239 @@
+{% extends 'layout.html' %}
+
+{% block body %}
+<p><a href="{{ url_for('new') }}">カードを登録</a></p>
+<p>
+  <button id="toggle-sort-mode" style="padding: 8px 16px; background: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer;">
+    並び替えモード
+  </button>
+</p>
+
+<div id="drop-area" style="margin:0 auto; border:2px dashed #ccc; width:650px; height:580px;
+     display:grid; grid-template-columns:repeat(8,80px); grid-template-rows:repeat(5,115px); gap:1px 1px;">
+  <p id="drop-text" style="grid-column:1/-1; grid-row:1/2; text-align:center;
+       line-height:80px; color:#666; font-size:1.2em; user-select:none; pointer-events:none;">
+    ここにカード画像をドロップして追加
+  </p>
+</div>
+
+<div id="image-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh;
+     background:rgba(0,0,0,0.8); justify-content:center; align-items:center; z-index:1000; flex-direction: column;">
+  <img id="modal-img" src="" style="max-width:90%; max-height:90%; box-shadow:0 0 20px #fff; border-radius:8px; margin-bottom:10px;">
+  <button id="modal-delete-btn" style="
+    padding: 8px 16px;
+    font-size: 1rem;
+    background: #e74c3c;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+  ">✖</button>
+</div>
+
+<div class="card-scroll-container" style="margin-top:0; white-space:nowrap; overflow-x:auto;">
+  {% for card in cards %}
+    <div class="card-item" draggable="true"
+         data-cost="{{ card.cost }}"
+         data-image="{{ url_for('static', filename='uploads/' ~ (card.image if card.image else 'OIP.webp')) }}"
+         data-name="{{ card.name }}"
+         ondragstart="handleDragStart(event)"
+         style="display:inline-block; margin-right:8px; cursor:grab;">
+      <a href="{{ url_for('show', id=card.id) }}">
+        <img src="{{ url_for('static', filename='uploads/' ~ (card.image if card.image else 'OIP.webp')) }}"
+             alt="{{ card.name }}" width="120" style="user-select:none;">
+      </a>
+    </div>
+  {% endfor %}
+</div>
+
+<p>カード検索: <input type="text" id="card-search" placeholder="カード名で検索"></p>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const dropArea = document.getElementById('drop-area');
+  const dropText = document.getElementById('drop-text');
+  const maxImages = 40;
+  const modal = document.getElementById('image-modal');
+  const modalImg = document.getElementById('modal-img');
+  const deleteBtn = document.getElementById('modal-delete-btn');
+  const toggleSortButton = document.getElementById('toggle-sort-mode');
+  let sortMode = true;
+
+  const cardScrollContainer = document.querySelector('.card-scroll-container');
+  cardScrollContainer.addEventListener('wheel', (e) => {
+    if (e.deltaY !== 0) {
+      e.preventDefault();
+      cardScrollContainer.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+
+  modal.addEventListener('click', (e) => {
+    // 背景がクリックされたとき（画像やボタン以外）
+    if (e.target === modal) {
+      modal.style.display = 'none';
+    }
+  });
+
+  deleteBtn.addEventListener('click', () => {
+    if (currentModalWrapper) {
+      dropArea.removeChild(currentModalWrapper);
+      currentModalWrapper = null;
+    }
+    modal.style.display = 'none';
+  });
+
+  let draggedCardWrapper = null;
+  let currentModalWrapper = null;
+
+  function handleCardDragStart(e) {
+    draggedCardWrapper = e.currentTarget;
+    const cardData = {
+      cost: draggedCardWrapper.getAttribute('data-cost'),
+      image: draggedCardWrapper.getAttribute('data-image'),
+      name: draggedCardWrapper.getAttribute('data-name')
+    };
+    e.dataTransfer.setData('application/json', JSON.stringify(cardData));
+  }
+
+  toggleSortButton.addEventListener('click', () => {
+    sortMode = !sortMode;
+    toggleSortButton.textContent = sortMode ? '並び替えモード（コスト順）' : '並び替えモード（自由配置）';
+
+    if (sortMode) {
+      sortImagesByCost();
+    } else {
+      enableReorderableGrid();
+    }
+  });
+
+  dropArea.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropArea.style.background = '#eee';
+  });
+
+  dropArea.addEventListener('dragleave', e => {
+    e.preventDefault();
+    dropArea.style.background = '';
+  });
+
+  dropArea.addEventListener('drop', e => {
+    e.preventDefault();
+    dropArea.style.background = '';
+
+    if (!sortMode) return;
+
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      for (let f of files) uploadFile(f);
+      return;
+    }
+
+    const jsonData = e.dataTransfer.getData('application/json');
+    if (jsonData) {
+      try {
+        const card = JSON.parse(jsonData);
+        if (card.cost !== undefined && card.image && card.name) {
+          const exists = Array.from(dropArea.querySelectorAll('.card-wrapper')).find(w => {
+            const img = w.querySelector('img');
+            return img.src === card.image && img.alt === card.name && w.dataset.cost === String(card.cost);
+          });
+          if (!exists) addImageToDropAreaFromData(card);
+        }
+      } catch {}
+    }
+  });
+
+  function sortImagesByCost() {
+    const wrappers = Array.from(dropArea.querySelectorAll('.card-wrapper'));
+    wrappers.sort((a, b) => parseInt(a.dataset.cost) - parseInt(b.dataset.cost));
+    wrappers.forEach(w => dropArea.removeChild(w));
+    wrappers.forEach(w => dropArea.appendChild(w));
+  }
+
+  function enableReorderableGrid() {
+    const wrappers = Array.from(dropArea.querySelectorAll('.card-wrapper'));
+    wrappers.forEach(wrapper => {
+      wrapper.setAttribute('draggable', true);
+
+      wrapper.addEventListener('dragstart', e => {
+        draggedCardWrapper = e.currentTarget;
+        e.dataTransfer.effectAllowed = 'move';
+      });
+
+      wrapper.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      });
+
+      wrapper.addEventListener('drop', e => {
+        e.preventDefault();
+        const target = e.currentTarget;
+        if (!draggedCardWrapper || draggedCardWrapper === target) return;
+
+        const children = Array.from(dropArea.children);
+        const draggedIndex = children.indexOf(draggedCardWrapper);
+        const targetIndex = children.indexOf(target);
+
+        if (draggedIndex < targetIndex) {
+          dropArea.insertBefore(draggedCardWrapper, target.nextSibling);
+        } else {
+          dropArea.insertBefore(draggedCardWrapper, target);
+        }
+      });
+    });
+  }
+
+  function addImageToDropAreaFromData(card) {
+    if (dropText) dropText.style.display = 'none';
+    const existing = dropArea.querySelectorAll('.card-wrapper');
+    if (existing.length >= maxImages) dropArea.removeChild(existing[0]);
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'card-wrapper';
+    wrapper.dataset.cost = parseInt(card.cost) || 0;
+    Object.assign(wrapper.style, {
+      width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center'
+    });
+
+    const img = document.createElement('img');
+    img.src = card.image;
+    img.alt = card.name;
+    img.title = `${card.name}（Cost: ${card.cost}）`;
+    Object.assign(img.style, {
+      maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', cursor: 'pointer', userSelect: 'none'
+    });
+
+    img.addEventListener('click', () => {
+      currentModalWrapper = wrapper;
+      modalImg.src = img.src;
+      modal.style.display = 'flex';
+    });
+
+    wrapper.appendChild(img);
+    dropArea.appendChild(wrapper);
+
+    if (!sortMode) enableReorderableGrid();
+    else sortImagesByCost();
+  }
+
+  function uploadFile(file) {
+    if (!file.type.startsWith('image/')) return;
+
+    const form = new FormData();
+    form.append('image', file);
+
+    fetch('/upload', { method: 'POST', body: form })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) addImageToDropArea(data.filename, data.cost, data.name);
+        else alert('アップロード失敗: ' + data.message);
+      })
+      .catch(e => alert('通信エラー: ' + e.message));
+  }
+
+  function addImageToDropArea(filename, cost = 0, name = '不明') {
+    addImageToDropAreaFromData({ cost, image: `/static/uploads/${filename}`, name });
+  }
+});
+</script>
+{% endblock %}

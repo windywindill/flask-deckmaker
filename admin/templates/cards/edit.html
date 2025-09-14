@@ -1,0 +1,42 @@
+{% extends 'layout.html' %}
+{% block body %}
+<h3>編集画面</h3>
+<form action ="{{ url_for('update', id = card.id ) }}" method="POST" enctype="multipart/form-data">
+  <table>
+    <tr>
+        <th>名前</th><td><input type="text" name="name" value="{{ card.name }}"></td>
+    </tr>
+    <tr>
+        <th>カードタイプ</th>
+        <td>
+            <select name="category_id">
+                <option value=""></option>
+                {% for c in categories %}
+                  <option value="{{ c.id }}" {{ 'selected' if c.id == card.category_id }}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+    </tr>
+    <tr>
+        <th>コスト</th><td><input type="number" name="cost" value="{{ card.cost }}"></td>
+    </tr>
+    <tr>
+        <th>文明</th><td><input type="text" name="civilization" value="{{ card.civilization }}"></td>
+    </tr>
+    <tr>
+        <th>種族</th><td><input type="text" name="race_name" value="{{ card.race_name }}"></td>
+    </tr>
+    <tr>
+        <th>パワー</th><td><input type="number" name="power" value="{{ card.power }}"></td>
+    </tr>
+    <tr>
+        <th>効果</th><td><textarea name="card_effect" rows="8" cols="40" placeholder="カードの効果を入力" >{{ card.card_effect }}</textarea></td>
+    </tr>
+    <tr>
+        <th>カード画像</th><td><input type="file" name="image" accept="image/*" value="{{ card.file }}"></td>
+    </tr>
+  </table>
+  <button>更新</button>
+  <a href="{{ url_for('show', id = card.id ) }}">キャンセル</a>
+</form>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'layout.html' %}
+{% block body %}
+<form action ="{{ url_for('create') }}" method="POST" enctype="multipart/form-data">
+  <table>
+    <tr>
+        <th>名前</th><td><input type="text" name="name"></td>
+    </tr>
+    <tr>
+        <th>カードタイプ</th>
+        <td>
+            <select name="category_id">
+                <option value=""></option>
+                {% for c in categories %}
+                  <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+    </tr>
+    <tr>
+        <th>コスト</th><td><input type="number" name="cost"></td>
+    </tr>
+    <tr>
+        <th>文明</th><td><input type="text" name="civilization" ></td>
+    </tr>
+    <tr>
+        <th>種族</th><td><input type="text" name="race_name"></td>
+    </tr>
+    <tr>
+        <th>パワー</th><td><input type="number" name="power"></td>
+    </tr>
+    <tr>
+        <th>効果</th><td><textarea name="card_effect" rows="8" cols="40" placeholder="カードの効果を入力"></textarea></td>
+    </tr>
+    <tr>
+        <th>カード画像</th><td><input type="file" name="image" accept="image/*"></td>
+    </tr>
+  </table>
+  <button>登録</button>
+  <a href="{{ url_for('index') }}">キャンセル</a>
+</form>
+{% endblock %}
